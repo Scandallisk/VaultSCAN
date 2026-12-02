@@ -113,7 +113,7 @@ titleCoin:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
     GameTooltip:AddLine("VaultSCAN", 1, 0.82, 0)
     GameTooltip:AddLine("Author: SCAN", 1, 1, 1)
-    GameTooltip:AddLine("Version 1.0.1 DEV", 0.75, 0.75, 0.75)
+    GameTooltip:AddLine("Version 1.0.2", 0.75, 0.75, 0.75)
     GameTooltip:Show()
 end)
 titleCoin:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -352,10 +352,14 @@ local function PlayerKnowsBankPortal()
 end
 
 local function PortalCooldownRemaining()
+    -- Cooldown values can be secret in restricted contexts on modern Retail.
+    -- Do not inspect or perform arithmetic on those values.
+    if InCombatLockdown() then return nil end
     if not (C_Spell and type(C_Spell.GetSpellCooldown) == "function") then return nil end
     local ok, info = pcall(C_Spell.GetSpellCooldown, BANK_PORTAL_SPELL)
-    if not ok or type(info) ~= "table" or type(info.startTime) ~= "number"
-        or type(info.duration) ~= "number" then return nil end
+    if not ok or (issecretvalue and issecretvalue(info)) or type(info) ~= "table" then return nil end
+    if issecretvalue and (issecretvalue(info.startTime) or issecretvalue(info.duration)) then return nil end
+    if type(info.startTime) ~= "number" or type(info.duration) ~= "number" then return nil end
     return math.max(0, (info.startTime + info.duration) - GetTime())
 end
 
@@ -399,7 +403,7 @@ local function UpdatePortalButton()
     end
     local ready = known and not InCombatLockdown() and PortalIsUsable()
     local remaining = ready and PortalCooldownRemaining() or nil
-    if remaining and remaining > 0 then ready = false end
+    if remaining == nil or remaining > 0 then ready = false end
     portalTexture:SetVertexColor(ready and 1 or 0.55, ready and 1 or 0.55, ready and 1 or 0.55)
 end
 
@@ -412,7 +416,9 @@ portalButton:SetScript("OnEnter", function(self)
         GameTooltip:AddLine("Cannot summon your Warband Bank during combat.", 1, 0.75, 0.45, true)
     else
         local remaining = PortalCooldownRemaining()
-        if remaining and remaining > 0 then
+        if remaining == nil then
+            GameTooltip:AddLine("Cooldown information is unavailable. Try again outside combat.", 1, 0.75, 0.45, true)
+        elseif remaining > 0 then
             GameTooltip:AddLine(string.format("On cooldown: about %d minutes remaining.", math.ceil(remaining / 60)), 1, 0.75, 0.45, true)
         elseif not PortalIsUsable() then
             GameTooltip:AddLine("This ability cannot be used at your current location.", 1, 0.75, 0.45, true)
@@ -474,7 +480,7 @@ portalButton:HookScript("PreClick", function(self, button, down)
     if button ~= "LeftButton" or down then return end
     local remaining = PortalCooldownRemaining()
     if not (PlayerKnowsBankPortal() and not InCombatLockdown()
-        and (remaining == nil or remaining <= 0) and PortalIsUsable()) then
+        and remaining ~= nil and remaining <= 0 and PortalIsUsable()) then
         portalCastPending = false
         return
     end

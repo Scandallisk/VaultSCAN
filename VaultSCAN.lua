@@ -97,7 +97,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         if VaultSCAN.UpdateDailyWealthSnapshot then VaultSCAN.UpdateDailyWealthSnapshot() end
         C_Timer.After(2, RequestPlayedTime)
         StartWarbandMonitor()
-        print("|cffffd100VaultSCAN v1.0.1 DEV:|r Ready. Passive bank verification active.")
+        print("|cffffd100VaultSCAN v1.0.2:|r Ready. Passive bank verification active.")
     elseif event == "TIME_PLAYED_MSG" then
         local totalSeconds = ...
         VaultSCAN.SavePlayedTime(totalSeconds)

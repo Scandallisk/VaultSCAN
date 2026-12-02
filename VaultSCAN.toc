@@ -1,8 +1,8 @@
-## Interface: 120105
+## Interface: 120105, 120107
 ## Title: VaultSCAN
 ## Notes: Track character levels, gold, Warband Bank wealth, item level, played time, and progression.
 ## Author: SCAN
-## Version: 1.0.1-dev
+## Version: 1.0.2
 ## SavedVariables: VaultSCANDB
 
 Database.lua
