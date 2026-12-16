@@ -3,7 +3,7 @@ local addonName, VaultSCAN = ...
 local ROW_HEIGHT = 26
 local ROW_BOTTOM_PADDING = 12
 local COLUMN_GAP = 12
-local COLUMN_ORDER = { "name", "level", "gold", "itemLevel", "played", "lastPlayed", "faction", "realm" }
+local COLUMN_ORDER = { "name", "level", "gold", "itemLevel", "played", "lastPlayed", "faction" }
 local COLUMNS = {
     name = { title = "Character", width = 180, align = "LEFT" },
     level = { title = "Level", width = 50, align = "RIGHT" },
@@ -12,9 +12,7 @@ local COLUMNS = {
     played = { title = "Played", width = 80, align = "RIGHT" },
     lastPlayed = { title = "Last Played", width = 110, align = "LEFT" },
     faction = { title = "Faction", width = 80, align = "LEFT" },
-    realm = { title = "Realm", width = 190, align = "LEFT" },
 }
-local REALM_COLOR = "ffffffff" -- White (#FFFFFF)
 local ALLIANCE_COLOR = "ff398bff"
 local HORDE_COLOR = "ffe05252"
 local UNKNOWN_FACTION_COLOR = "ffaaaaaa"
@@ -148,7 +146,7 @@ local function UpdateColumnLayout()
     local x = 0
     for _, column in ipairs(COLUMN_ORDER) do
         positions[column] = x
-        widths[column] = COLUMNS[column].width + (column == "realm" and extra or 0)
+        widths[column] = COLUMNS[column].width + (column == "name" and extra or 0)
         x = x + widths[column] + COLUMN_GAP
     end
     scrollChild:SetWidth(math.max(1, x - COLUMN_GAP))
@@ -618,7 +616,6 @@ function VaultSCAN.RefreshUI()
         end)
         row.historyButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
         row.faction:SetText("|c" .. FactionColor(character.faction) .. (character.faction or "Unknown") .. "|r")
-        row.realm:SetText("|c" .. REALM_COLOR .. character.realm .. "|r")
         totalCopper = totalCopper + character.copper
         if type(character.playedSeconds) == "number" then
             totalSeconds = totalSeconds + character.playedSeconds
@@ -626,7 +623,7 @@ function VaultSCAN.RefreshUI()
         end
         local realm, name = character.realm, character.key
         row.delete:SetScript("OnClick", function()
-            StaticPopup_Show("VAULTSCAN_DELETE_CHARACTER", character.name .. " - " .. realm, nil, { realm = realm, name = name })
+            StaticPopup_Show("VAULTSCAN_DELETE_CHARACTER", character.name, nil, { realm = realm, name = name })
         end)
         for _, column in ipairs(COLUMN_ORDER) do row[column]:Show() end
         row.delete:Show()
@@ -655,7 +652,9 @@ mainFrame:HookScript("OnHide", function()
     DoEmote("READ")
 end)
 function VaultSCAN.ToggleWindow()
-    VaultSCAN.SaveCharacterWealth()
+    if not VaultSCAN.SaveCharacterWealth() then
+        print("VaultSCAN: "..(VaultSCAN.lastCaptureError or "Character update unavailable")..". /vsdebug shows API status; cached records are displayed.")
+    end
     if mainFrame:IsShown() then
         mainFrame:Hide()
     else

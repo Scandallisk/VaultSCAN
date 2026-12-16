@@ -2,10 +2,11 @@
 ## Title: VaultSCAN Forever
 ## Notes: Track observed character gold, levels, item level, played time, and daily character-gold history in Forever.
 ## Author: SCAN
-## Version: 1.0.0
+## Version: 1.0.2
 ## SavedVariables: VaultSCANForeverDB
 
 Database.lua
 UI.lua
 Minimap.lua
 VaultSCAN.lua
+

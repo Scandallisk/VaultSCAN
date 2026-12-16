@@ -2,14 +2,18 @@
 
 **Less managing. More adventuring.**
 
-VaultSCAN Forever 1.0.0 is a standalone World of Warcraft Forever addon by SCAN | Kilobytes Development. It brings your recorded characters, money, equipment progression and playtime into one compact dashboard.
+VaultSCAN Forever 1.0.2 is a standalone World of Warcraft Forever addon by SCAN | Kilobytes Development. It brings your recorded characters, money, equipment progression and playtime into one compact dashboard.
+
+## Version 1.0.2
+
+Fixes stale character records when Forever returns an empty realm name. Character matching no longer depends on realm APIs. Existing saved records and history are preserved; log into each character to refresh its observations.
 
 ## Features
 
 - Full first-name and surname display, with unique character GUIDs preventing name collisions.
 - Money displayed in gold, silver and copper, including balances below one gold.
 - Current-character money and combined money across recorded Forever characters.
-- Sortable character, level, money, item level, played time, last login, faction and realm columns.
+- Sortable character, level, money, item level, played time, last login and faction columns.
 - Daily combined-character money observations with a 30-day graph and about 90 days of retention.
 - Weekly item-level observations and played-time tracking.
 - Movable, resizable dashboard and draggable minimap launcher.
@@ -18,9 +22,9 @@ VaultSCAN Forever 1.0.0 is a standalone World of Warcraft Forever addon by SCAN 
 
 ## Installation
 
-Use the packaged **VaultSCAN-Forever-1.0.0.zip**, not GitHub's automatically generated source archive. Extract its `VaultSCAN` folder into `World of Warcraft/_forever_/Interface/AddOns/`, then restart the client if this is a new installation. Enable **VaultSCAN Forever** in the AddOns list. Log into each character you want included and open `/vaultscan` or use the minimap icon.
+Use the packaged **VaultSCAN-Forever-1.0.2.zip**, not GitHub's automatically generated source archive. Extract its `VaultSCAN` folder into `World of Warcraft/_forever_/Interface/AddOns/`, then restart the client if this is a new installation. Enable **VaultSCAN Forever** in the AddOns list. Log into each character you want included and open `/vaultscan` or use the minimap icon.
 
-Target: Forever 1.60.1, interface 16001. Owner testing used client 1.60.1.70938.
+Target: Forever 1.60.1, interface 16001.
 
 ## Data and interpretation
 
@@ -35,11 +39,12 @@ Prototype first-name-only records are archived under `legacyCharacters` rather t
 ## Commands
 
 - `/vaultscan`: open or close the dashboard.
-- `/vsdebug`: show current character identity, record count and recorded money.
+- `/vaultscan refresh`: refresh the current character and request played time.
+- `/vsdebug`: show capture status, identity/API availability and recorded character data.
 
 ## Validation
 
-Owner screenshots confirmed two same-first-name characters retained with surnames, sub-gold money presentation, current/account totals and a compact layout with full realm text. Lua 5.1 syntax and mocked money/identity/snapshot tests passed. Multi-day live rollover, 90-day live retention, fresh CurseForge installation and wider client coverage remain unverified.
+Owner screenshots confirmed that the empty-realm refresh failure is repaired: the current character updates to level 19 with current money, item level and played time, while other characters remain stored. Realm reporting has been removed. Lua 5.1 syntax and mocked money/identity/snapshot tests passed. Multi-day live rollover, 90-day live retention, fresh CurseForge installation and wider client coverage remain unverified.
 
 To roll back, disable VaultSCAN Forever and reload. Keep its SavedVariables to preserve records.
 

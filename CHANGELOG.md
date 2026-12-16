@@ -1,3 +1,14 @@
+# VaultSCAN Forever 1.0.2
+
+Fixes character data failing to refresh when Forever returns an empty realm name. Characters are identified across merged realms by GUID; existing saved characters and history are preserved.
+
+- Removed the Realm column and realm reporting.
+- Added delayed login retries and `/vaultscan refresh`.
+- Protected saved levels from temporary lower readings and improved `/vsdebug` diagnostics.
+- Retained full names when the live surname is unavailable and used a unique full-name/class fallback when GUIDs are unavailable.
+
+---
+
 # VaultSCAN Forever 1.0.0
 
 First Forever edition of VaultSCAN.

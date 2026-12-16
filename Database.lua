@@ -1,4 +1,20 @@
 local addonName, VaultSCAN = ...
+local function accessible(value) return not (issecretvalue and issecretvalue(value)) end
+local function read(fn,...)
+    if type(fn)~="function" then return end
+    local ok,a,b=pcall(fn,...)
+    if ok and accessible(a) then return a,accessible(b) and b or nil end
+end
+local function text(value) return accessible(value) and type(value)=="string" and value~="" end
+local function number(value) return accessible(value) and type(value)=="number" and value==value and math.abs(value)<math.huge end
+function VaultSCAN.IsValidLevel(value)return number(value) and value>0 and value==math.floor(value)end
+function VaultSCAN.GetAPIStatus(fn,...)
+    if type(fn)~="function" then return "missing" end
+    local ok,value=pcall(fn,...)
+    if not ok then return "error" end
+    if not accessible(value) then return "restricted" end
+    return tostring(value)
+end
 
 function VaultSCAN.FormatMoney(copper)
     copper = type(copper) == "number" and copper or 0
@@ -11,19 +27,58 @@ function VaultSCAN.FormatMoney(copper)
 end
 
 function VaultSCAN.GetPlayerIdentity()
-    local first, surname = UnitName("player")
-    local realm = GetRealmName()
-    local guid = type(UnitGUID) == "function" and UnitGUID("player") or nil
-    if not first or first == "" or not realm or realm == "" or not guid then return nil end
-    local fullName = first
-    if type(surname) == "string" and surname ~= "" then fullName = first .. " " .. surname end
-    return fullName, realm, guid, first
+    VaultSCAN.identitySource=nil
+    local first,surname=read(UnitName,"player")
+    local guid=read(UnitGUID,"player")
+    local _,class=read(UnitClass,"player")
+    local fullName=text(first) and (text(surname) and first.." "..surname or first) or nil
+    -- Realm labels are legacy storage buckets only. GUIDs identify characters
+    -- across all merged realms without relying on any realm API.
+    local bucket,cached,key
+    for savedBucket,records in pairs(VaultSCANForeverDB or {})do
+        if savedBucket~="legacyCharacters" and savedBucket~="minimap" and savedBucket~="wealthHistory"
+            and savedBucket~="warbandBank" and type(records)=="table" then
+            if text(guid) and type(records[guid])=="table" then
+                if cached then VaultSCAN.lastCaptureError="Duplicate GUID records; update paused";return nil end
+                bucket,cached,key=savedBucket,records[guid],guid
+            elseif not text(guid) and text(fullName) and text(class) then
+                for savedKey,record in pairs(records)do
+                    if type(record)=="table" and record.name==fullName and record.class==class then
+                        if cached then VaultSCAN.lastCaptureError="Ambiguous character identity";return nil end
+                        bucket,cached,key=savedBucket,record,savedKey
+                    end
+                end
+            end
+        end
+    end
+    if cached and not text(surname) and text(cached.name) then fullName=cached.name end
+    if not text(fullName) then VaultSCAN.lastCaptureError="Player name unavailable";return nil end
+    if not text(first) then first=fullName end
+    bucket=bucket or "Forever"
+    if text(guid) then
+        key=guid;VaultSCAN.identitySource="GUID"
+        -- Move our temporary name-key record to its actual GUID when available.
+        if not cached then
+            local fallback="Name:"..fullName..":"..tostring(class)
+            for savedBucket,records in pairs(VaultSCANForeverDB or {})do
+                if type(records)=="table" and type(records[fallback])=="table" then
+                    if cached then VaultSCAN.lastCaptureError="Duplicate fallback records";return nil end
+                    bucket,cached=savedBucket,records[fallback]
+                end
+            end
+            if cached then local records=VaultSCANForeverDB[bucket];records[guid]=cached;records[fallback]=nil end
+        end
+    else
+        if not key and text(surname) and text(class) then key="Name:"..fullName..":"..class end
+        if not key then VaultSCAN.lastCaptureError="GUID unavailable; full character identity not established";return nil end
+        VaultSCAN.identitySource="full name + class (GUID unavailable)"
+    end
+    return fullName,bucket,key,first
 end
-
 function VaultSCAN.SaveCharacterWealth(isMoneyEvent)
     VaultSCANForeverDB = VaultSCANForeverDB or {}
     local name, realm, key, first = VaultSCAN.GetPlayerIdentity()
-    if not key then return false end
+    if not key then VaultSCAN.lastCaptureSucceeded=false;return false end
 
     VaultSCANForeverDB[realm] = VaultSCANForeverDB[realm] or {}
     -- Archive ambiguous first-name-only prototype data without assigning it to a character.
@@ -39,18 +94,18 @@ function VaultSCAN.SaveCharacterWealth(isMoneyEvent)
     local equippedLevel
     if type(GetAverageItemLevel) == "function" then
         local ok, average, equipped = pcall(GetAverageItemLevel)
-        if ok then equippedLevel = equipped or average end
+        if ok and accessible(equipped) and accessible(average) then equippedLevel = equipped or average end
     end
-    local _, class = UnitClass("player")
-    local copper = GetMoney()
-    local level = UnitLevel("player")
-    if type(level) == "number" and level > 0 then record.level = level end
-    if type(copper) == "number" and copper >= 0 then
+    local _, class = read(UnitClass,"player")
+    local copper = read(GetMoney)
+    local level = read(UnitLevel,"player")
+    if number(level) and level > 0 then record.level = math.max(number(record.level) and record.level or 0,level) end
+    if number(copper) and copper >= 0 then
         if isMoneyEvent or copper > 0 or type(record.copper) ~= "number" then
             record.copper = copper
         end
     end
-    if type(equippedLevel) == "number" and equippedLevel > 0 then
+    if number(equippedLevel) and equippedLevel > 0 then
         record.itemLevel = equippedLevel
     elseif type(record.itemLevel) ~= "number" then
         record.itemLevel = equippedLevel
@@ -76,11 +131,14 @@ function VaultSCAN.SaveCharacterWealth(isMoneyEvent)
         end
     end
     record.name = name
-    record.guid = key
-    record.class = class
-    record.faction = UnitFactionGroup("player")
+    if VaultSCAN.identitySource=="GUID" then record.guid = key end
+    record.class = class or record.class
+    record.faction = read(UnitFactionGroup,"player") or record.faction
     VaultSCANForeverDB[realm][key] = record
-    return true
+    VaultSCAN.lastCaptureSucceeded=number(level) and level>0 and number(copper) and copper>=0
+    if VaultSCAN.lastCaptureSucceeded then record.updatedAt=time() end
+    VaultSCAN.lastCaptureError=not VaultSCAN.lastCaptureSucceeded and "Level or money API unavailable" or nil
+    return VaultSCAN.lastCaptureSucceeded
 end
 
 function VaultSCAN.MarkCharacterLogin()
@@ -159,6 +217,7 @@ end
 
 -- Capture daily history even when the dashboard is never opened.
 function VaultSCAN.UpdateDailyWealthSnapshot()
+    if VaultSCAN.lastCaptureSucceeded==false then return false end
     local total = 0
     for _, character in ipairs(VaultSCAN.GetAllCharacters()) do
         total = total + character.copper
@@ -182,3 +241,4 @@ function VaultSCAN.GetWealthHistory(days)
     table.sort(results, function(a, b) return a.at < b.at end)
     return results
 end
+
